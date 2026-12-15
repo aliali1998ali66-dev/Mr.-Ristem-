@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منزّل الوسائط الشامل | واجهة + خادم yt-dlp</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    .ltr-input {
+      font-family: 'Inter', sans-serif;
+      direction: ltr;
+      text-align: left;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-indigo-600 flex items-center justify-center shadow-md">
+          <i data-lucide="download-cloud" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-black text-white leading-tight">منزّل الوسائط الشامل</h1>
+          <p class="text-[11px] text-slate-400">يوتيوب • تيك توك • إنستغرام • X • روابط مباشرة</p>
+        </div>
+      </div>
+
+      <button id="btn-server-settings" type="button" class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        <i data-lucide="server" class="w-4 h-4 text-emerald-400"></i>
+        <span>ربط السيرفر</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-8 space-y-6">
+
+    <!-- Notice Banner about Social Media Backends -->
+    <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start gap-3">
+      <i data-lucide="info" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+      <div class="text-xs sm:text-sm text-amber-100 leading-relaxed">
+        <p class="font-bold mb-1">تنبيه تقني مهم:</p>
+        <p class="text-amber-200/90">روابط الوسائط المباشرة (مثل <code class="bg-black/30 px-1 rounded">.mp4</code> أو <code class="bg-black/30 px-1 rounded">.jpg</code>) تعمل فوراً في المتصفح، أما منصات التواصل (يوتيوب، تيك توك، إنستغرام) فتمنع التنزيل المباشر من المتصفح وتتطلب تشغيل خادم <code class="bg-black/30 px-1 rounded">yt-dlp</code> المرفق في حزمة المشروع وربطه من زر «ربط السيرفر».</p>
+      </div>
+    </div>
+
+    <!-- URL Input Card -->
+    <section class="rounded-3xl bg-slate-900 border border-slate-800 shadow-xl p-5 sm:p-7 space-y-4">
+      <div class="text-center space-y-1">
+        <h2 class="text-lg sm:text-xl font-extrabold text-white">الصق رابط الفيديو أو الصورة هنا</h2>
+        <p class="text-xs sm:text-sm text-slate-400">سيتعرف الموقع تلقائياً على المنصة ويجهز خيارات الجودة</p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <input id="url-input" type="url" placeholder="https://www.youtube.com/watch?v=... or https://tiktok.com/..." class="ltr-input w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <span id="platform-badge" class="hidden absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-600 text-white"></span>
+        </div>
+
+        <button id="btn-paste" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm border border-slate-700 transition">
+          <i data-lucide="clipboard-paste" class="w-4 h-4"></i>
+          <span>لصق</span>
+        </button>
+      </div>
+
+      <!-- Format & Quality Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div>
+          <label for="format-select" class="block text-xs font-bold text-slate-400 mb-1">الصيغة المطلوبة:</label>
+          <select id="format-select" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-xs sm:text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="mp4_1080">فيديو MP4 (1080p HD)</option>
+            <option value="mp4_720">فيديو MP4 (720p)</option>
+            <option value="mp3">صوت فقط (MP3)</option>
+            <option value="image">صورة / غلاف (JPG/PNG)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="watermark-toggle" class="block text-xs font-bold text-slate-400 mb-1">خيارات إضافية:</label>
+          <select id="watermark-toggle" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-xs sm:text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="no_wm">بدون علامة مائية (تيك توك)</option>
+            <option value="original">الجودة الأصلية</option>
+          </select>
+        </div>
+
+        <div class="flex items-end">
+          <button id="btn-fetch" type="button" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-rose-600 hover:opacity-95 text-white font-extrabold text-sm py-2.5 px-4 rounded-xl shadow-md transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>تحضير التنزيل</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Supported Platforms Chips -->
+      <div class="flex flex-wrap items-center justify-center gap-2 pt-2 text-[11px] text-slate-400">
+        <span class="px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700">YouTube</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700">TikTok</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700">Instagram</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700">X / Twitter</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700">Facebook</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700">روابط MP4/JPG المباشرة</span>
+      </div>
+    </section>
+
+    <!-- Result / Queue Card -->
+    <section class="rounded-3xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+          <i data-lucide="list-checks" class="w-4 h-4 text-indigo-400"></i>
+          <span>سجل التنزيلات والروابط الجاهزة</span>
+        </h3>
+        <button id="btn-clear-history" type="button" class="text-xs font-bold text-slate-400 hover:text-rose-400 transition">مسح السجل</button>
+      </div>
+
+      <div id="downloads-list" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- Server Settings Modal -->
+  <div id="server-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-extrabold text-white">ربط خادم التنزيل (Backend API)</h3>
+        <button id="btn-close-modal" type="button" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <label for="server-url-input" class="block text-xs font-bold text-slate-300">رابط السيرفر (HTTPS):</label>
+        <input id="server-url-input" type="url" placeholder="https://your-ytdlp-server.onrender.com" class="ltr-input w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          شغّل ملف <code class="text-indigo-300">server.py</code> المرفق في حزمة المشروع على خادمك الخاص ثم ضع رابط HTTPS هنا لتعمل جميع روابط يوتيوب وتيك توك وإنستغرام تلقائياً.
+        </p>
+      </div>
+
+      <button id="btn-save-server" type="button" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm py-2.5 rounded-xl transition">حفظ الرابط</button>
+    </div>
+  </div>
+
+  <script>
+    let state = {
+      serverUrl: '',
+      items: [
+        {
+          id: 'demo_1',
+          platform: 'رابط تجريبي',
+          url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          format: 'MP4 (1080p HD)',
+          status: 'بانتظار ربط السيرفر (yt-dlp)',
+          isDemo: true
+        }
+      ]
+    };
+
+    try {
+      const saved = localStorage.getItem('media_dl_state_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed) state = { ...state, ...parsed };
+      }
+    } catch (e) {}
+
+    function saveState() {
+      try {
+        localStorage.setItem('media_dl_state_v1', JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-600' : type === 'warn' ? 'bg-amber-600' : 'bg-slate-800 border border-slate-700';
+      el.className = `${bg} text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-lg transition-opacity duration-300 pointer-events-auto`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+    }
+
+    function detectPlatform(url) {
+      const low = url.toLowerCase();
+      if (low.includes('youtube.com') || low.includes('youtu.be')) return 'YouTube';
+      if (low.includes('tiktok.com')) return 'TikTok';
+      if (low.includes('instagram.com')) return 'Instagram';
+      if (low.includes('twitter.com') || low.includes('x.com')) return 'X / Twitter';
+      if (low.includes('facebook.com') || low.includes('fb.watch')) return 'Facebook';
+      if (low.includes('snapchat.com')) return 'Snapchat';
+      if (/\.(mp4|webm|mov|mp3|wav|jpg|jpeg|png|webp)(\?|$)/i.test(low)) return 'رابط مباشر';
+      return 'رابط ويب';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderItems() {
+      const list = document.getElementById('downloads-list');
+      if (state.items.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">لا توجد روابط في السجل حالياً. الصق رابطاً في الأعلى للبدء.</p>';
+        return;
+      }
+
+      list.innerHTML = state.items.map(item => `
+        <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">${escapeHtml(item.platform)}</span>
+              <span class="text-[11px] font-bold text-slate-400">${escapeHtml(item.format)}</span>
+            </div>
+            <p class="ltr-input text-xs text-slate-300 truncate">${escapeHtml(item.url)}</p>
+            <p class="text-[11px] ${item.downloadUrl ? 'text-emerald-400' : 'text-amber-400'} font-semibold">${escapeHtml(item.status)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            ${item.downloadUrl ? `
+              <a href="${escapeHtml(item.downloadUrl)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+                تنزيل الآن
+              </a>
+            ` : ''}
+            <button type="button" data-remove="${escapeHtml(item.id)}" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-900/50 text-slate-400 hover:text-rose-300 text-xs transition">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Input detection
+    const urlInput = document.getElementById('url-input');
+    const platformBadge = document.getElementById('platform-badge');
+
+    urlInput.addEventListener('input', () => {
+      const val = urlInput.value.trim();
+      if (!val) {
+        platformBadge.classList.add('hidden');
+        return;
+      }
+      platformBadge.textContent = detectPlatform(val);
+      platformBadge.classList.remove('hidden');
+    });
+
+    // Paste Button
+    document.getElementById('btn-paste').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          urlInput.value = text.trim();
+          urlInput.dispatchEvent(new Event('input'));
+          showToast('تم لصق الرابط من الحافظة', 'success');
+        }
+      } catch (e) {
+        showToast('اضغط داخل المربع واختر "لصق" يدوياً', 'warn');
+      }
+    });
+
+    // Fetch / Download Handler
+    document.getElementById('btn-fetch').addEventListener('click', async () => {
+      const rawUrl = urlInput.value.trim();
+      if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+        showToast('أدخل رابطاً صحيحاً يبدأ بـ https://', 'warn');
+        return;
+      }
+
+      const platform = detectPlatform(rawUrl);
+      const formatLabel = document.getElementById('format-select').selectedOptions[0].textContent;
+      const formatVal = document.getElementById('format-select').value;
+
+      // Direct media link in browser
+      if (platform === 'رابط مباشر') {
+        state.items.unshift({
+          id: 'dl_' + Date.now(),
+          platform,
+          url: rawUrl,
+          format: formatLabel,
+          status: 'رابط مباشر جاهز للتنزيل',
+          downloadUrl: rawUrl
+        });
+        saveState();
+        renderItems();
+        showToast('الرابط المباشر جاهز للتنزيل!', 'success');
+        return;
+      }
+
+      // If user configured their own HTTPS yt-dlp backend server
+      if (state.serverUrl && state.serverUrl.startsWith('https://')) {
+        const endpoint = `${state.serverUrl.replace(/\/$/, '')}/api/download`;
+        showToast('جاري استخراج الرابط عبر السيرفر...', 'info');
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: rawUrl, format: formatVal })
+          });
+          if (!res.ok) throw new Error('Server error');
+          const data = await res.json();
+          if (data.download_url) {
+            state.items.unshift({
+              id: 'dl_' + Date.now(),
+              platform,
+              url: rawUrl,
+              format: formatLabel,
+              status: data.title ? `جاهز: ${data.title}` : 'جاهز للتنزيل من السيرفر',
+              downloadUrl: data.download_url
+            });
+            saveState();
+            renderItems();
+            showToast('تم تجهيز الملف للتنزيل!', 'success');
+            return;
+          }
+        } catch (err) {
+          showToast('تعذر الاتصال بالسيرفر، تأكد من تشغيل server.py', 'warn');
+        }
+      }
+
+      // Honest fallback when no backend is connected
+      state.items.unshift({
+        id: 'dl_' + Date.now(),
+        platform,
+        url: rawUrl,
+        format: formatLabel,
+        status: 'يتطلب ربط خادم yt-dlp (اضغط "ربط السيرفر" في الأعلى)'
+      });
+      saveState();
+      renderItems();
+      showToast('منصات التواصل تحتاج ربط خادم yt-dlp لتنزيل الفيديو', 'warn');
+    });
+
+    // Clear & Delete
+    document.getElementById('btn-clear-history').addEventListener('click', () => {
+      state.items = [];
+      saveState();
+      renderItems();
+    });
+
+    document.getElementById('downloads-list').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-remove]');
+      if (!btn) return;
+      state.items = state.items.filter(x => x.id !== btn.dataset.remove);
+      saveState();
+      renderItems();
+    });
+
+    // Server Modal
+    const modal = document.getElementById('server-modal');
+    document.getElementById('btn-server-settings').addEventListener('click', () => {
+      document.getElementById('server-url-input').value = state.serverUrl;
+      modal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-modal').addEventListener('click', () => modal.classList.add('hidden'));
+    document.getElementById('btn-save-server').addEventListener('click', () => {
+      const val = document.getElementById('server-url-input').value.trim();
+      if (val && !val.startsWith('https://')) {
+        showToast('يجب أن يبدأ رابط السيرفر بـ https://', 'warn');
+        return;
+      }
+      state.serverUrl = val;
+      saveState();
+      modal.classList.add('hidden');
+      showToast(val ? 'تم حفظ رابط السيرفر بنجاح' : 'تم مسح رابط السيرفر', 'success');
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      renderItems();
+    });
+  </script>
+</body>
+</html>
